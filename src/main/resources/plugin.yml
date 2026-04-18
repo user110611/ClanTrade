@@ -1,0 +1,16 @@
+name: ClanTrade
+version: 1.0
+main: mc.clanmine.clanTrade.ClanTrade
+api-version: "1.21"
+description: Система трейдов для ClanMine
+author: user110611
+commands:
+  trade:
+    description: Предложить трейд игроку
+    usage: /trade <ник>
+  tradeaccept:
+    description: Посмотреть трейд
+    usage: /tradeaccept
+  tradedecline:
+    description: Отклонить трейд
+    usage: /tradedecline
