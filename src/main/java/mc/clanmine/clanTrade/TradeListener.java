@@ -6,6 +6,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 public class TradeListener implements Listener {
@@ -70,10 +71,7 @@ public class TradeListener implements Listener {
                     event.getInventory().setItem(s, null);
                 }
             }
-            if (trade.getOfferedItems().isEmpty()) {
-                player.sendMessage("§cПоложи хотя бы один предмет!");
-                return;
-            }
+            // Пустой трейд разрешён — переходим к оплате без предметов
             tradeManager.setSwitching(player.getUniqueId());
             TradeGUI.openPayment(player, trade);
             return;
@@ -139,6 +137,10 @@ public class TradeListener implements Listener {
                 Player receiver = plugin.getServer().getPlayer(trade.getReceiverUUID());
                 if (receiver == null) {
                     player.sendMessage("§cИгрок вышел с сервера!");
+                    // Вернуть предметы отправителю
+                    for (ItemStack item : trade.getOfferedItems()) {
+                        player.getInventory().addItem(item.clone());
+                    }
                     tradeManager.removeTrade(trade);
                     player.closeInventory();
                     return;
@@ -196,7 +198,13 @@ public class TradeListener implements Listener {
             case 22 -> {
                 Player sender = plugin.getServer().getPlayer(trade.getSenderUUID());
                 if (sender != null) {
-                    sender.sendMessage("§c" + receiver.getName() + " отклонил трейд.");
+                    // setSwitching чтобы onClose не трогал новый трейд отправителя
+                    tradeManager.setSwitching(sender.getUniqueId());
+                    // Вернуть предметы отправителю
+                    for (ItemStack item : trade.getOfferedItems()) {
+                        sender.getInventory().addItem(item.clone());
+                    }
+                    sender.sendMessage("§c" + receiver.getName() + " отклонил трейд. Предметы возвращены.");
                     sender.closeInventory();
                 }
                 tradeManager.removeTrade(trade);
@@ -234,8 +242,15 @@ public class TradeListener implements Listener {
         if (!(event.getPlayer() instanceof Player player)) return;
         String title = event.getView().getTitle();
 
-        if (!title.startsWith("Трейд: предметы → ")
-                && !title.startsWith("Трейд: оплата → ")) return;
+        // Меню оплаты — только сбрасываем флаг, реальных предметов там нет
+        if (title.startsWith("Трейд: оплата → ")) {
+            if (tradeManager.isSwitching(player.getUniqueId())) {
+                tradeManager.clearSwitching(player.getUniqueId());
+            }
+            return;
+        }
+
+        if (!title.startsWith("Трейд: предметы → ")) return;
 
         if (tradeManager.isSwitching(player.getUniqueId())) {
             tradeManager.clearSwitching(player.getUniqueId());
@@ -247,11 +262,46 @@ public class TradeListener implements Listener {
 
         for (int s : TradeGUI.ITEM_SLOTS) {
             ItemStack item = event.getInventory().getItem(s);
-            if (item != null && item.getType() != Material.AIR
-                    && item.getType() != Material.GRAY_STAINED_GLASS_PANE) {
+            if (item != null
+                    && item.getType() != Material.AIR
+                    && item.getType() != Material.GRAY_STAINED_GLASS_PANE
+                    && item.getType() != Material.BLACK_STAINED_GLASS_PANE) {
                 player.getInventory().addItem(item);
             }
         }
         tradeManager.removeTrade(trade);
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+
+        // Если отправитель вышел — предметы дропаются в мир
+        Trade tradeAsSender = tradeManager.getTradeBySelector(player);
+        if (tradeAsSender != null) {
+            for (ItemStack item : tradeAsSender.getOfferedItems()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), item.clone());
+            }
+            Player receiver = plugin.getServer().getPlayer(tradeAsSender.getReceiverUUID());
+            if (receiver != null) {
+                receiver.sendMessage("§cИгрок §f" + player.getName() + " §cвышел. Трейд отменён.");
+                receiver.closeInventory();
+            }
+            tradeManager.removeTrade(tradeAsSender);
+        }
+
+        // Если получатель вышел — вернуть предметы отправителю
+        Trade tradeAsReceiver = tradeManager.getTradeByReceiver(player);
+        if (tradeAsReceiver != null) {
+            Player sender = plugin.getServer().getPlayer(tradeAsReceiver.getSenderUUID());
+            if (sender != null) {
+                for (ItemStack item : tradeAsReceiver.getOfferedItems()) {
+                    sender.getInventory().addItem(item.clone());
+                }
+                sender.sendMessage("§cИгрок §f" + player.getName() + " §cвышел. Трейд отменён, предметы возвращены.");
+                sender.closeInventory();
+            }
+            tradeManager.removeTrade(tradeAsReceiver);
+        }
     }
 }

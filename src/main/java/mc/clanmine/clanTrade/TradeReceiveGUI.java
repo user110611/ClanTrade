@@ -18,11 +18,25 @@ public class TradeReceiveGUI {
         // Предметы которые предлагает отправитель
         int[] slots = {0, 1, 2, 9, 10, 11, 18, 19, 20};
         List<ItemStack> items = trade.getOfferedItems();
-        for (int i = 0; i < slots.length; i++) {
-            if (i < items.size()) {
-                inv.setItem(slots[i], items.get(i).clone());
-            } else {
-                inv.setItem(slots[i], TradeGUI.makeItem(Material.GRAY_STAINED_GLASS_PANE, " "));
+
+        if (items.isEmpty()) {
+            // Пустой трейд — показываем явный индикатор
+            ItemStack emptySign = new ItemStack(Material.BARRIER);
+            ItemMeta emptyMeta = emptySign.getItemMeta();
+            emptyMeta.setDisplayName("§cПредметов нет");
+            emptyMeta.setLore(List.of("§7Отправитель ничего не предлагает"));
+            emptySign.setItemMeta(emptyMeta);
+            inv.setItem(10, emptySign);
+            for (int s : slots) {
+                if (s != 10) inv.setItem(s, TradeGUI.makeItem(Material.GRAY_STAINED_GLASS_PANE, " "));
+            }
+        } else {
+            for (int i = 0; i < slots.length; i++) {
+                if (i < items.size()) {
+                    inv.setItem(slots[i], items.get(i).clone());
+                } else {
+                    inv.setItem(slots[i], TradeGUI.makeItem(Material.GRAY_STAINED_GLASS_PANE, " "));
+                }
             }
         }
 

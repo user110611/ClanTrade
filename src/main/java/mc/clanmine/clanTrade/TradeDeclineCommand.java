@@ -4,6 +4,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 public class TradeDeclineCommand implements CommandExecutor {
 
@@ -29,7 +30,12 @@ public class TradeDeclineCommand implements CommandExecutor {
 
         Player tradeSender = plugin.getServer().getPlayer(trade.getSenderUUID());
         if (tradeSender != null) {
-            tradeSender.sendMessage("§c" + player.getName() + " отклонил твой трейд.");
+            // setSwitching чтобы onClose не трогал новый трейд отправителя
+            tradeManager.setSwitching(tradeSender.getUniqueId());
+            for (ItemStack item : trade.getOfferedItems()) {
+                tradeSender.getInventory().addItem(item.clone());
+            }
+            tradeSender.sendMessage("§c" + player.getName() + " отклонил твой трейд. Предметы возвращены.");
             tradeSender.closeInventory();
         }
 

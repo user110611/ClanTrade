@@ -34,7 +34,12 @@ public class TradeGUI {
         }
 
         // Кнопка далее
-        inv.setItem(33, makeItem(Material.LIME_STAINED_GLASS_PANE, "§aДалее →"));
+        ItemStack nextBtn = new ItemStack(Material.LIME_STAINED_GLASS_PANE);
+        ItemMeta nextMeta = nextBtn.getItemMeta();
+        nextMeta.setDisplayName("§aДалее →");
+        nextMeta.setLore(List.of("§7Можно отправить без предметов"));
+        nextBtn.setItemMeta(nextMeta);
+        inv.setItem(33, nextBtn);
         // Кнопка отмена
         inv.setItem(35, makeItem(Material.RED_STAINED_GLASS_PANE, "§cОтмена"));
 
